@@ -7,21 +7,12 @@
    ================================================================= */
 const CONFIG = {
   contact: {
-    // WhatsApp number in international format, digits only, no "+" or spaces.
-    // Example for India: "919876543210"
-    whatsappNumber: "YOUR_WHATSAPP_NUMBER",
+    // Access key from https://web3forms.com. Messages from both forms are emailed
+    // to the address you registered there, so no email or number is stored here.
+    formAccessKey: "9b875801-e72c-49df-852a-f82d70011687",
 
-    // Email address for the "Email Us" button.
-    email: "YOUR_EMAIL",
-
-    // Phone number for the "Call" button, e.g. "+919876543210"
-    phone: "YOUR_PHONE",
-
-    // Hours when the instructor replies to messages and calls
+    // Hours when the instructor replies to messages
     responseHours: "8:00 AM – 8:00 PM IST",
-
-    // Message pre-filled when someone opens WhatsApp / email
-    defaultMessage: "Hello! I'm interested in the online yoga classes at Isha Pranav.",
   },
 
   // Instructor profile — rendered on instructor.html. Replace every placeholder.
@@ -78,26 +69,36 @@ function getPath(obj, path) {
   return path.split(".").reduce((acc, key) => (acc ? acc[key] : undefined), obj);
 }
 
-/* ---------- Contact links ---------- */
-function buildWhatsAppLink() {
-  const { whatsappNumber, defaultMessage } = CONFIG.contact;
-  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(defaultMessage)}`;
-}
-
-function buildEmailLink() {
-  const { email } = CONFIG.contact;
-  const subject = encodeURIComponent("Yoga class enquiry — Isha Pranav");
-  const body = encodeURIComponent(CONFIG.contact.defaultMessage);
-  return `mailto:${email}?subject=${subject}&body=${body}`;
-}
-
-function applyContactLinks() {
-  // "Contact Instructor" buttons (.js-contact-link) point to instructor.html in the HTML itself.
-  document.querySelectorAll(".js-email-link").forEach((link) => {
-    link.href = buildEmailLink();
+/* ---------- Send a form to the instructor's inbox (Web3Forms) ---------- */
+async function sendMessage(subject, fields) {
+  const key = CONFIG.contact.formAccessKey;
+  if (!key || key.startsWith("YOUR_")) throw new Error("not-configured");
+  const res = await fetch("https://api.web3forms.com/submit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ access_key: key, subject, ...fields }),
   });
-  document.querySelectorAll(".js-whatsapp-link").forEach((link) => { link.href = buildWhatsAppLink(); });
-  document.querySelectorAll(".js-phone-link").forEach((link) => { link.href = `tel:${CONFIG.contact.phone}`; });
+  const data = await res.json();
+  if (!res.ok || !data.success) throw new Error("send-failed");
+}
+
+const sendErrorText = (err) => err.message === "not-configured"
+  ? "This form is not connected yet, so nothing was sent."
+  : "Sorry, your message could not be sent. Please try again.";
+
+// Shows "Sending…" on the button and ignores repeat clicks while a message is on its way
+async function withSending(button, task) {
+  if (button.disabled) return;
+  const label = button.__src || button.textContent; // always the English text
+  button.disabled = true;
+  button.textContent = "Sending…";
+  applyLanguage();
+  try { await task(); }
+  finally {
+    button.disabled = false;
+    button.textContent = label;
+    applyLanguage();
+  }
 }
 
 /* ---------- Instructor page ---------- */
@@ -277,7 +278,7 @@ const confirmation = document.getElementById("confirmation");
 function setError(input, message) {
   input.closest(".field").classList.add("invalid");
   input.setAttribute("aria-invalid", "true");
-  form.querySelector(`[data-error-for="${input.id}"]`).textContent = message;
+  input.form.querySelector(`[data-error-for="${input.id}"]`).textContent = message;
 }
 
 function clearError(input) {
@@ -285,7 +286,7 @@ function clearError(input) {
   if (!field) return;
   field.classList.remove("invalid");
   input.removeAttribute("aria-invalid");
-  const err = form.querySelector(`[data-error-for="${input.id}"]`);
+  const err = input.form.querySelector(`[data-error-for="${input.id}"]`);
   if (err) err.textContent = "";
 }
 
@@ -330,6 +331,7 @@ function setupForm() {
     input.addEventListener("change", () => clearError(input));
   });
 
+  const status = document.getElementById("formStatus");
   form.addEventListener("submit", (e) => {
     e.preventDefault(); // no page reload
     if (!validateForm()) return;
@@ -340,31 +342,36 @@ function setupForm() {
     const batch = phase.batches[bKey];
     const plan = CONFIG.fees[f.plan.value];
 
-    // Name and "!" live in one element so there is never a gap before the "!"
-    document.getElementById("confirmName").textContent = f.fullName.value.trim().split(/\s+/)[0] + "!";
-    lastConfirm = { pKey, bKey, planKey: f.plan.value };
-    applyLanguage(); // fills the batch / plan summary in the current language
-
-    form.hidden = true;
-    confirmation.hidden = false;
-    confirmation.focus();
-    document.getElementById("enroll").scrollIntoView({ behavior: "smooth" });
-
-    // Open WhatsApp with the enrollment details pre-filled (only reached when validation passed)
     const price = plan.prices[pKey];
     const planLine = plan.period ? `${plan.label} — ${price} ${plan.period}` : `${plan.label} — ${price}`;
-    const message = [
-      "Hello! I'd like to enroll in the online yoga classes at Isha Pranav.",
-      `Name: ${f.fullName.value.trim()}`,
-      `Age: ${f.age.value}`,
-      `Gender: ${f.gender.value}`,
-      f.email.value.trim() ? `Email: ${f.email.value.trim()}` : "",
-      `Phone: ${f.phone.value.trim()}`,
-      `Batch: ${phase.label} (${phase.days}) — ${batch.time}`,
-      `Plan: ${planLine}`,
-    ].filter(Boolean).join("\n"); // the Email line is left out when it was not filled in
-    const url = `https://wa.me/${CONFIG.contact.whatsappNumber}?text=${encodeURIComponent(message)}`;
-    window.open(url, "_blank", "noopener");
+    const fields = {
+      name: f.fullName.value.trim(),
+      age: f.age.value,
+      gender: f.gender.value,
+      phone: f.phone.value.trim(),
+      batch: `${phase.label} (${phase.days}) — ${batch.time}`,
+      plan: planLine,
+      health_or_goals: f.note.value.trim() || "-",
+      botcheck: f.botcheck.checked,
+    };
+    if (f.email.value.trim()) fields.email = f.email.value.trim(); // optional
+
+    status.textContent = "";
+    withSending(form.querySelector('[type="submit"]'), async () => {
+      try {
+        await sendMessage("New enrollment — Isha Pranav", fields);
+      } catch (err) {
+        status.textContent = sendErrorText(err); // keep the form filled so it can be retried
+        return;
+      }
+      // Name and "!" live in one element so there is never a gap before the "!"
+      document.getElementById("confirmName").textContent = f.fullName.value.trim().split(/\s+/)[0] + "!";
+      lastConfirm = { pKey, bKey, planKey: f.plan.value };
+      form.hidden = true;
+      confirmation.hidden = false;
+      confirmation.focus();
+      document.getElementById("enroll").scrollIntoView({ behavior: "smooth" });
+    });
   });
 
   document.getElementById("enrollAgain").addEventListener("click", () => {
@@ -372,6 +379,44 @@ function setupForm() {
     labelFormOptions(); // batch is cleared again, so plan prices go back to "from …"
     showForm();
     form.elements.fullName.focus();
+  });
+}
+
+/* ---------- Message form on the instructor page ---------- */
+function setupContactForm() {
+  const box = document.getElementById("contactForm");
+  if (!box) return;
+  const status = document.getElementById("contactStatus");
+  box.querySelectorAll("input, textarea").forEach((el) => el.addEventListener("input", () => clearError(el)));
+  box.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = box.elements;
+    const reply = f.reply.value.trim();
+    const checks = [
+      [f.senderName, f.senderName.value.trim().length >= 2, "Please enter your full name."],
+      [f.reply, /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reply) || reply.replace(/\D/g, "").length >= 10, "Please enter a phone number or email so we can reply."],
+      [f.message, f.message.value.trim().length >= 5, "Please write your message."],
+    ];
+    checks.forEach(([el, ok, msg]) => (ok ? clearError(el) : setError(el, msg)));
+    applyLanguage();
+    const bad = checks.find(([, ok]) => !ok);
+    if (bad) { bad[0].focus(); return; }
+
+    status.textContent = "";
+    withSending(box.querySelector('[type="submit"]'), async () => {
+      try {
+        await sendMessage("New question — Isha Pranav", {
+          name: f.senderName.value.trim(),
+          reply_to: reply,
+          message: f.message.value.trim(),
+          botcheck: f.botcheck.checked,
+        });
+        box.reset();
+        status.textContent = "Message sent. The instructor will reply soon.";
+      } catch (err) {
+        status.textContent = sendErrorText(err);
+      }
+    });
   });
 }
 
@@ -402,7 +447,6 @@ const TE = {
   "Live posture correction": "లైవ్ భంగిమ సవరణ",
   "Have a question before you start?": "ప్రారంభించే ముందు ఏదైనా సందేహమా?",
   "Talk to the instructor directly about batches, health concerns or anything else.": "బ్యాచ్‌లు, ఆరోగ్య సమస్యలు లేదా ఇతర విషయాల గురించి శిక్షకులతో నేరుగా మాట్లాడండి.",
-  "Email Us": "మాకు ఇమెయిల్ చేయండి",
   // Programs
   "Online Yoga Classes for both men and women": "పురుషులు మరియు మహిళలు ఇద్దరికీ ఆన్‌లైన్ యోగా తరగతులు",
   "Daily guided practice": "రోజువారీ మార్గదర్శక సాధన",
@@ -467,6 +511,14 @@ const TE = {
   "Batch": "బ్యాచ్",
   "The instructor will reach out on WhatsApp or email with your class link. Questions in the meantime?": "శిక్షకులు వాట్సాప్ లేదా ఇమెయిల్ ద్వారా మీ తరగతి లింక్‌తో సంప్రదిస్తారు. ఈలోగా ఏవైనా ప్రశ్నలున్నాయా?",
   "Submit another": "మరొకటి సమర్పించండి",
+  // Forms
+  "Your Name": "మీ పేరు", "Phone or email": "ఫోన్ లేదా ఇమెయిల్", "Your Message": "మీ సందేశం",
+  "Send Message": "సందేశం పంపండి", "Sending…": "పంపుతోంది…",
+  "Please enter a phone number or email so we can reply.": "మేము సమాధానం ఇవ్వడానికి దయచేసి ఫోన్ నంబర్ లేదా ఇమెయిల్ నమోదు చేయండి.",
+  "Please write your message.": "దయచేసి మీ సందేశం రాయండి.",
+  "Message sent. The instructor will reply soon.": "సందేశం పంపబడింది. శిక్షకులు త్వరలో సమాధానం ఇస్తారు.",
+  "This form is not connected yet, so nothing was sent.": "ఈ ఫారం ఇంకా అనుసంధానం కాలేదు, కాబట్టి ఏమీ పంపబడలేదు.",
+  "Sorry, your message could not be sent. Please try again.": "క్షమించండి, మీ సందేశం పంపలేకపోయాము. దయచేసి మళ్ళీ ప్రయత్నించండి.",
   // Instructor
   "← Back to Home": "← హోమ్‌కు తిరిగి వెళ్ళండి", "Your Instructor": "మీ శిక్షకులు", "Meet your yoga instructor": "మీ యోగా శిక్షకులను కలవండి",
   "Experience": "అనుభవం", "Languages": "భాషలు", "1.5 years": "1.5 సంవత్సరాలు", "English, Telugu, Hindi": "ఇంగ్లీష్, తెలుగు, హిందీ",
@@ -477,7 +529,6 @@ const TE = {
     "స్వాగతం! మీరు పురుషులైనా, మహిళలైనా, యోగాకు కొత్తవారైనా లేదా కొంత విరామం తర్వాత తిరిగి వచ్చినా, నా తరగతులు మీరు ఉన్న స్థాయిలోనే మిమ్మల్ని కలుస్తాయి. సురక్షితమైన, జాగ్రత్తతో కూడిన భంగిమ, స్థిరమైన శ్వాస, ప్రశాంతమైన, సహాయకర వాతావరణంపై నేను దృష్టి పెడతాను, తద్వారా ప్రతి విద్యార్థి తమ వేగంలో బలం, సౌలభ్యం, మనశ్శాంతి పొందగలరు.",
   "Reach Out": "సంప్రదించండి", "Talk to the instructor directly": "శిక్షకులతో నేరుగా మాట్లాడండి",
   "Ask about batches, health concerns or anything else — men and women of every level are welcome.": "బ్యాచ్‌లు, ఆరోగ్య సమస్యలు లేదా ఇతర విషయాల గురించి అడగండి — అన్ని స్థాయిల పురుషులు మరియు మహిళలకు స్వాగతం.",
-  "WhatsApp": "వాట్సాప్", "Call": "కాల్", "Email": "ఇమెయిల్",
   "Available response hours:": "స్పందించే సమయాలు:",
   "Enroll Now / Start 3-Day Free Demo": "ఇప్పుడే నమోదు చేసుకోండి / 3 రోజుల ఉచిత డెమో ప్రారంభించండి",
 };
@@ -675,11 +726,11 @@ const yearEl = document.getElementById("year");
 if (yearEl) yearEl.textContent = new Date().getFullYear();
 renderConfigText();
 fillFormOptions();
-applyContactLinks();
 renderInstructor();
 setupMobileNav();
 preselectPlanFromUrl();
 setupForm();
+setupContactForm();
 setupPhaseSwitch();
 setupToggles();
 setupFloatingContact();

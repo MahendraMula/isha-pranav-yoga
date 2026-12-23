@@ -7,7 +7,7 @@ A multi-page website for an online yoga studio, built for yoga learners (men and
 - Pages: Home, Programs, Schedule, Fees, Guidelines, Enroll and Instructor
 - Two class phases: Mon–Fri and Sat & Sun, with batches shown as times
 - Three fee tiers (3-Day Free Demo, Monthly, 3 Months); each pricing button pre-selects that plan on the enroll form
-- Enrollment form with client-side validation; on submit it opens WhatsApp with the details pre-filled
+- Enrollment form with client-side validation; submissions are emailed through Web3Forms (set `formAccessKey` in `script.js`), so no phone number or email is in the code
 - English / Telugu language toggle that translates the whole site
 - Light / dark mode toggle
 - Floating "Contact Instructor" button on mobile and desktop

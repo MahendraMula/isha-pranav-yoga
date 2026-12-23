@@ -120,7 +120,9 @@
             <textarea id="note" name="note" rows="4" placeholder="e.g. lower back pain, improve flexibility, reduce stress…"></textarea>
           </div>
 
+          <input type="checkbox" name="botcheck" class="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" />
           <button type="submit" class="btn btn-accent btn-lg btn-block">Submit Enrollment</button>
+          <p class="form-status" id="formStatus" role="status"></p>
         </form>
 
         <!-- Confirmation message (hidden until the form is submitted) -->

@@ -90,11 +90,26 @@
           <h2>Talk to the instructor directly</h2>
           <p>Ask about batches, health concerns or anything else &mdash; men and women of every level are welcome.</p>
         </header>
-        <div class="reach-actions">
-          <a href="#" class="btn btn-accent btn-lg js-whatsapp-link" target="_blank" rel="noopener">WhatsApp</a>
-          <a href="#" class="btn btn-outline btn-lg js-phone-link">Call</a>
-          <a href="#" class="btn btn-outline btn-lg js-email-link">Email</a>
-        </div>
+        <form class="enroll-form contact-form" id="contactForm" novalidate>
+          <div class="field">
+            <label for="senderName"><span>Your Name</span> <span class="req">*</span></label>
+            <input type="text" id="senderName" name="senderName" autocomplete="name" required />
+            <p class="error" data-error-for="senderName"></p>
+          </div>
+          <div class="field">
+            <label for="reply"><span>Phone or email</span> <span class="req">*</span></label>
+            <input type="text" id="reply" name="reply" required />
+            <p class="error" data-error-for="reply"></p>
+          </div>
+          <div class="field">
+            <label for="message"><span>Your Message</span> <span class="req">*</span></label>
+            <textarea id="message" name="message" rows="4" required></textarea>
+            <p class="error" data-error-for="message"></p>
+          </div>
+          <input type="checkbox" name="botcheck" class="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <button type="submit" class="btn btn-accent btn-lg btn-block">Send Message</button>
+          <p class="form-status" id="contactStatus" role="status"></p>
+        </form>
         <p class="reach-hours"><span>Available response hours:</span> <strong data-contact="responseHours"></strong></p>
         <div class="reach-actions">
           <a href="enroll.html?plan=demo#enroll" class="btn btn-accent btn-lg">Enroll Now / Start 3-Day Free Demo</a>

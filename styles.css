@@ -739,3 +739,10 @@ html[lang="te"] body { line-height: 1.8; }
 /* Brand name stays English in both languages: keep its Latin font so the size never changes */
 html[lang="te"] .brand-name,
 html[lang="te"] .footer-brand { font-family: "Lora", Georgia, "Times New Roman", serif; }
+
+/* Message forms */
+.contact-form { max-width: 560px; margin: 0 auto 24px; }
+.botcheck { display: none; }
+.form-status { margin: 12px 0 0; text-align: center; font-weight: 600; }
+.form-status:empty { display: none; }
+.field.invalid textarea { border-color: #b8432f; }
