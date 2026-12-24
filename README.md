@@ -37,4 +37,4 @@ Edit the `CONFIG` object at the top of `script.js` to change contact details, fe
 
 ## Live site
 
-https://mahendramula.github.io/isha-pranav-yoga/
+https://navyathamula.github.io/isha-pranav-yoga/
