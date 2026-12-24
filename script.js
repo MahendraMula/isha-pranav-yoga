@@ -9,7 +9,7 @@ const CONFIG = {
   contact: {
     // Access key from https://web3forms.com. Messages from both forms are emailed
     // to the address you registered there, so no email or number is stored here.
-    formAccessKey: "9b875801-e72c-49df-852a-f82d70011687",
+    formAccessKey: "b763f3de-3be6-40da-b2dc-34d32d6bab6e",
 
     // Hours when the instructor replies to messages
     responseHours: "8:00 AM – 8:00 PM IST",
